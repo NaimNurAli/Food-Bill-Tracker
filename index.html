@@ -73,7 +73,7 @@
 
     <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-xl p-6 md:p-8">
         <header class="mb-6 border-b pb-4">
-            <h1 class="text-3xl font-bold text-gray-800">Low-Bandwidth Video App</h1>
+            <h1 class="3xl font-bold text-gray-800">Low-Bandwidth Video App</h1>
             <p class="text-gray-500">Peer-to-Peer calling optimized for moderate networks (target 720p @ max 25fps).</p>
             <p id="userIdDisplay" class="text-xs mt-2 text-gray-400 truncate">User ID: Loading...</p>
         </header>
@@ -148,8 +148,28 @@
         
         // Ensure firebase config and app ID are available
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        
+        // --- START: CONFIGURATION FOR EXTERNAL USE (REQUIRED FOR GITHUB PAGES) ---
+        // If running this outside the Canvas environment (e.g., GitHub Pages), 
+        // you MUST replace these placeholder values with your own Firebase project credentials.
+        const firebaseConfigPlaceholder = {
+            apiKey: "YOUR_API_KEY", // <-- REPLACE THIS
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com", // <-- REPLACE THIS
+            projectId: "YOUR_PROJECT_ID", // <-- REPLACE THIS
+            storageBucket: "YOUR_PROJECT_ID.appspot.com", // <-- REPLACE THIS
+            messagingSenderId: "YOUR_SENDER_ID", // <-- REPLACE THIS
+            appId: "YOUR_APP_ID" // <-- REPLACE THIS
+        };
+        // --- END: CONFIGURATION FOR EXTERNAL USE ---
+        
+        // Use provided config if available, otherwise use the placeholder
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : firebaseConfigPlaceholder;
+            
+        // Use provided token for Canvas Auth, otherwise use null for anonymous fallback
         const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
 
         let app;
         let db;
@@ -298,9 +318,10 @@
 
         /** Initializes Firebase and signs in the user. */
         async function initializeFirebase() {
-            if (!firebaseConfig) {
+             // Check if the placeholder configuration is still in use
+            if (firebaseConfig.apiKey === "YOUR_API_KEY") { 
                 updateStatus('Error');
-                return displayMessage("Firebase configuration is missing.", true);
+                return displayMessage("Firebase configuration is missing! If running outside Canvas (e.g., GitHub Pages), replace the placeholder config in the JavaScript section of this file with your own Firebase project credentials.", true);
             }
             
             try {
