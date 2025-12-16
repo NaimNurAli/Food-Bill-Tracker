@@ -3,417 +3,626 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <!-- PWA Meta Tags -->
-    <meta name="theme-color" content="#1e3a8a"/>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Food Tracker">
-    <meta name="application-name" content="Food Tracker">
-    <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Food Bill Tracker&quot;,&quot;short_name&quot;:&quot;FoodTracker&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#f3f4f6&quot;,&quot;theme_color&quot;:&quot;#1e3a8a&quot;,&quot;description&quot;:&quot;A simple app to track your daily food expenses.&quot;,&quot;icons&quot;:[{&quot;src&quot;:&quot;https://www.gstatic.com/images/branding/product/1x/google_cloud_48dp.png&quot;,&quot;sizes&quot;:&quot;48x48&quot;,&quot;type&quot;:&quot;image/png&quot;},{&quot;src&quot;:&quot;https://www.gstatic.com/images/branding/product/1x/google_cloud_96dp.png&quot;,&quot;sizes&quot;:&quot;96x96&quot;,&quot;type&quot;:&quot;image/png&quot;}]}">
-
-    <title>Food Bill Tracker</title>
+    <title>Low-Bandwidth P2P Video Chat</title>
+    <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', sans-serif; }
-        .transition-all { transition: all 0.3s ease-in-out; }
-        .spinner {
-            border: 4px solid rgba(0, 0, 0, 0.1);
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            border-left-color: #1e3a8a;
-            animation: spin 1s ease infinite;
+        /* Custom styles for a cleaner UI and responsive video display */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
         }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        .video-container {
+            position: relative;
+            background-color: #2c3e50; /* Dark background for videos */
+            min-height: 240px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        .details-hidden {
-            max-height: 0;
-            overflow: hidden;
-            padding-top: 0;
-            padding-bottom: 0;
-            margin-top: 0;
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Ensure video fills the container without distortion */
+            border-radius: 0.5rem;
         }
-        .details-visible {
-            max-height: 500px; /* Adjust as needed */
-            overflow: hidden;
+        #localVideo {
+            width: 150px; /* Small local preview */
+            height: 112px;
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            border: 2px solid #3498db;
+            z-index: 10;
         }
+        #remoteVideo {
+            width: 100%;
+            height: 100%;
+            min-height: 300px;
+        }
+        /* Style for the overlay status text */
+        #videoPlaceholder {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 15; /* Above local video */
+            pointer-events: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            background-color: rgba(0, 0, 0, 0.8); /* Dark semi-transparent background */
+            color: white;
+            font-weight: 600;
+            font-size: 1.125rem;
+            text-align: center;
+        }
+
+        .status-badge {
+            font-weight: 600;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+        }
+        .text-status-idle { color: #f39c12; background-color: #fefce8; }
+        .text-status-connecting { color: #3498db; background-color: #eff6ff; }
+        .text-status-incall { color: #2ecc71; background-color: #ecfdf5; }
+        .text-status-error { color: #e74c3c; background-color: #fef2f2; }
     </style>
 </head>
-<body class="bg-gray-100">
+<body class="p-4 md:p-8 min-h-screen">
 
-    <div id="app" class="max-w-lg mx-auto pb-10">
-
-        <!-- Header -->
-        <header class="bg-blue-900 text-white p-5 flex items-center justify-between rounded-b-2xl shadow-lg sticky top-0 z-10">
-            <div class="flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3z"/></svg>
-                <h1 class="text-2xl font-bold ml-3">Food Bill Tracker</h1>
-            </div>
+    <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-xl p-6 md:p-8">
+        <header class="mb-6 border-b pb-4">
+            <h1 class="text-3xl font-bold text-gray-800">Low-Bandwidth Video App</h1>
+            <p class="text-gray-500">Peer-to-Peer calling optimized for moderate networks (target 720p @ max 25fps).</p>
+            <p id="userIdDisplay" class="text-xs mt-2 text-gray-400 truncate">User ID: Loading...</p>
         </header>
 
-        <!-- Main content area with padding-top to avoid overlap with sticky header -->
-        <main class="p-4 pt-20">
-            <!-- Summary Cards -->
-            <section id="summary-section" class="space-y-3 -mt-12">
-                 <div class="bg-white p-4 rounded-xl shadow-md flex items-center transition-all hover:shadow-lg">
-                    <div class="bg-blue-100 p-3 rounded-full mr-4">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-600">Today's Total</p>
-                        <p id="today-total" class="text-2xl font-bold text-gray-800">₹0.00</p>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md flex items-center transition-all hover:shadow-lg">
-                    <div class="bg-blue-100 p-3 rounded-full mr-4">
-                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-600">This Week</p>
-                        <p id="week-total" class="text-2xl font-bold text-gray-800">₹0.00</p>
-                    </div>
-                </div>
-                <div class="bg-white p-4 rounded-xl shadow-md flex items-center transition-all hover:shadow-lg">
-                    <div class="bg-blue-100 p-3 rounded-full mr-4">
-                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-600">This Month</p>
-                        <p id="month-total" class="text-2xl font-bold text-gray-800">₹0.00</p>
-                    </div>
-                </div>
-            </section>
+        <main class="grid grid-cols-1 lg:col-cols-3 gap-6">
             
-            <!-- Gemini AI Analysis Section -->
-            <section class="bg-white p-5 rounded-xl shadow-md mt-6">
-                <h2 class="text-lg font-bold text-gray-800 mb-4">✨ AI Spending Analysis</h2>
-                <div id="analysis-output" class="text-gray-700 bg-gray-100 p-4 rounded-lg min-h-[100px] flex items-center justify-center">
-                    Click the button to get your weekly spending analysis.
+            <!-- Controls Panel -->
+            <div class="lg:col-span-1 space-y-4">
+                <div class="p-4 border border-gray-200 rounded-lg space-y-3">
+                    <label for="callIdInput" class="block text-sm font-medium text-gray-700">Enter Call ID (e.g., 'room123')</label>
+                    <input type="text" id="callIdInput" placeholder="Room ID" value="lowband-room"
+                           class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                    
+                    <button id="createButton" onclick="createCall()"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200 disabled:bg-gray-400">
+                        Start New Call (Caller)
+                    </button>
+                    
+                    <button id="answerButton" onclick="joinCall()"
+                            class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200 disabled:bg-gray-400">
+                        Join Call (Callee)
+                    </button>
                 </div>
-                <button id="get-analysis-btn" class="w-full bg-purple-600 text-white font-bold py-3 rounded-lg hover:bg-purple-700 transition-all mt-4">Get Smart Summary</button>
-            </section>
 
-            <!-- Chart Section -->
-            <section class="bg-white p-5 rounded-xl shadow-md mt-6">
-                <h2 class="text-lg font-bold text-gray-800 mb-4">Last 7 Days Spending</h2>
-                <canvas id="spendingChart"></canvas>
-            </section>
+                <!-- Status and Actions -->
+                <div class="p-4 border border-gray-200 rounded-lg space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-gray-700">Call Status:</span>
+                        <span id="callStatus" class="status-badge text-status-idle">Idle</span>
+                    </div>
 
-            <!-- Input Section -->
-            <section class="bg-white p-5 rounded-xl shadow-md mt-6">
-                <h2 class="text-lg font-bold text-gray-800 mb-4">Add Today's Expenses</h2>
-                <form id="expense-form" class="space-y-3">
-                    <div class="flex items-center bg-gray-100 rounded-lg"><span class="pl-3 text-gray-500"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg></span><input type="number" id="breakfast" placeholder="Breakfast" class="w-full p-3 bg-transparent focus:outline-none" step="0.01"></div>
-                    <div class="flex items-center bg-gray-100 rounded-lg"><span class="pl-3 text-gray-500"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 11h.01"/><path d="M11 15h.01"/><path d="M16 16h.01"/><path d="m2 16 2.22 6.67a1 1 0 0 0 .95.67h11.66a1 1 0 0 0 .95-.67L22 16"/><path d="M5.71 12.71a1 1 0 0 1 1.42 0l.71.71a1 1 0 0 0 1.42 0l.71-.71a1 1 0 0 1 1.42 0l.71.71a1 1 0 0 0 1.42 0l.71-.71a1 1 0 0 1 1.42 0l.71.71a1 1 0 0 0 1.42 0"/><path d="M5 12s2-3 7-3 7 3 7 3v2H5Z"/></svg></span><input type="number" id="lunch" placeholder="Lunch" class="w-full p-3 bg-transparent focus:outline-none" step="0.01"></div>
-                    <div class="flex items-center bg-gray-100 rounded-lg"><span class="pl-3 text-gray-500"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M15.5 16v.01"/><path d="M8.5 15.5v.01"/></svg></span><input type="number" id="snacks" placeholder="Snacks" class="w-full p-3 bg-transparent focus:outline-none" step="0.01"></div>
-                    <div class="flex items-center bg-gray-100 rounded-lg"><span class="pl-3 text-gray-500"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3z"/></svg></span><input type="number" id="dinner" placeholder="Dinner" class="w-full p-3 bg-transparent focus:outline-none" step="0.01"></div>
-                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-all">Add Entry</button>
-                </form>
-            </section>
-            
-            <!-- Current Month Breakdown -->
-            <section class="mt-6">
-                <h2 class="text-lg font-bold text-gray-800 mb-4 px-1">Current Month Breakdown</h2>
-                <div id="month-breakdown-list" class="space-y-2">
-                    <p id="no-month-data-text" class="text-center text-gray-500 mt-4">No entries for this month yet.</p>
+                    <button id="hangupButton" onclick="hangUp()" disabled
+                            class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-200 disabled:bg-gray-400">
+                        Hang Up
+                    </button>
+
+                    <button id="toggleAudioButton" onclick="toggleMedia('audio')" disabled
+                            class="w-1/2 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-2 rounded-lg shadow-md transition duration-200 disabled:bg-gray-400">
+                        Mute Audio
+                    </button>
+                     <button id="toggleVideoButton" onclick="toggleMedia('video')" disabled
+                            class="w-1/2 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-2 rounded-lg shadow-md transition duration-200 disabled:bg-gray-400">
+                        Stop Video
+                    </button>
                 </div>
-            </section>
+            </div>
 
-            <!-- History Section -->
-            <section class="mt-6">
-                <h2 class="text-lg font-bold text-gray-800 mb-4 px-1">Full Expense History</h2>
-                <div id="history-list" class="space-y-4">
-                    <p id="no-history-text" class="text-center text-gray-500 mt-4">No entries yet. Add an expense to get started!</p>
-                </div>
-            </section>
+            <!-- Video Display -->
+            <div class="lg:col-span-2 video-container rounded-lg shadow-inner overflow-hidden">
+                <video id="remoteVideo" autoplay playsinline class="rounded-lg"></video>
+                <video id="localVideo" muted autoplay playsinline class="rounded-lg shadow-md"></video>
+                <!-- Status Overlay on Video -->
+                <p id="videoPlaceholder" class="text-white text-lg absolute" style="pointer-events: none;">Waiting for streams...</p>
+            </div>
+
+            <!-- Message Box for Errors/Info -->
+            <div id="messageBox" class="lg:col-span-3 hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                <strong class="font-bold">Error:</strong>
+                <span id="messageText" class="block sm:inline"></span>
+            </div>
 
         </main>
     </div>
 
-    <script>
-        // Service Worker for PWA and Offline Functionality
-        if ('serviceWorker' in navigator) {
-            const swScript = `
-                const CACHE_NAME = 'food-tracker-cache-v1';
-                const urlsToCache = ['/', 'index.html'];
-                self.addEventListener('install', e => e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(urlsToCache))));
-                self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
-            `;
-            const blob = new Blob([swScript], { type: 'application/javascript' });
-            const swUrl = URL.createObjectURL(blob);
-            navigator.serviceWorker.register(swUrl).then(r => console.log('ServiceWorker registered.')).catch(e => console.log('ServiceWorker registration failed:', e));
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, addDoc, onSnapshot, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Ensure firebase config and app ID are available
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app;
+        let db;
+        let auth;
+        let userId;
+
+        // Global WebRTC variables
+        window.pc = null;
+        window.localStream = null;
+        window.remoteStream = null;
+        window.callId = null;
+
+        // DOM elements
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const videoPlaceholder = document.getElementById('videoPlaceholder');
+        const callStatusElement = document.getElementById('callStatus');
+        const callIdInput = document.getElementById('callIdInput');
+        const createButton = document.getElementById('createButton');
+        const answerButton = document.getElementById('answerButton');
+        const hangupButton = document.getElementById('hangupButton');
+        const toggleAudioButton = document.getElementById('toggleAudioButton');
+        const toggleVideoButton = document.getElementById('toggleVideoButton');
+        const userIdDisplay = document.getElementById('userIdDisplay');
+        const messageBox = document.getElementById('messageBox');
+        const messageText = document.getElementById('messageText');
+        
+        // Targeted medium-bandwidth focused media constraints (720p resolution, now max 25fps)
+        const LOW_BANDWIDTH_CONSTRAINTS = {
+            audio: true,
+            video: {
+                width: { ideal: 1280, max: 1280 }, // Target 720p width
+                height: { ideal: 720, max: 720 },   // Target 720p height
+                frameRate: { max: 25 } // Increased FPS limit for smoother motion
+            }
+        };
+
+        // STUN servers help peers find each other's public IP address
+        const ICE_SERVERS = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+            ]
+        };
+
+        /***************************
+         * UI UTILITIES
+         ***************************/
+
+        /** Displays error/info messages in the dedicated UI box. */
+        function displayMessage(message, isError = true) {
+            messageBox.classList.remove('hidden');
+            if (isError) {
+                messageBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+                messageBox.classList.remove('bg-green-100', 'border-green-400', 'text-green-700');
+            } else {
+                messageBox.classList.add('bg-green-100', 'border-green-400', 'text-green-700');
+                messageBox.classList.remove('bg-red-100', 'border-red-400', 'text-red-700');
+            }
+            messageText.textContent = message;
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            // Element selections
-            const expenseForm = document.getElementById('expense-form');
-            const historyList = document.getElementById('history-list');
-            const noHistoryText = document.getElementById('no-history-text');
-            const todayTotalEl = document.getElementById('today-total');
-            const weekTotalEl = document.getElementById('week-total');
-            const monthTotalEl = document.getElementById('month-total');
-            const getAnalysisBtn = document.getElementById('get-analysis-btn');
-            const analysisOutput = document.getElementById('analysis-output');
-            const monthBreakdownList = document.getElementById('month-breakdown-list');
-            const noMonthDataText = document.getElementById('no-month-data-text');
+        /** Updates the call status badge and button states. */
+        function updateStatus(status) {
+            window.callStatus = status;
+            callStatusElement.textContent = status; // Update control panel badge
 
-            // Chart setup
-            const chartCtx = document.getElementById('spendingChart').getContext('2d');
-            let spendingChart;
-
-            // App state
-            let entries = JSON.parse(localStorage.getItem('foodBillEntries')) || [];
-
-            // --- UTILITY FUNCTIONS ---
-            const getStartOfWeek = (date) => {
-                const d = new Date(date);
-                d.setDate(d.getDate() - d.getDay());
-                d.setHours(0, 0, 0, 0);
-                return d;
-            };
-
-            const saveAndRerender = () => {
-                entries.sort((a, b) => new Date(b.date) - new Date(a.date));
-                localStorage.setItem('foodBillEntries', JSON.stringify(entries));
-                renderAll();
-            };
+            // Reset classes on status badge
+            callStatusElement.className = 'status-badge';
+            toggleAudioButton.disabled = true;
+            toggleVideoButton.disabled = true;
+            hangupButton.disabled = true;
+            createButton.disabled = false;
+            answerButton.disabled = false;
+            callIdInput.disabled = false;
             
-            const renderAll = () => {
-                renderEntries();
-                calculateAndRenderTotals();
-                renderChart();
-                renderMonthBreakdown();
+            // Show video overlay by default for statuses other than In-Call
+            videoPlaceholder.classList.remove('hidden'); 
+
+            switch (status) {
+                case 'Idle':
+                    callStatusElement.classList.add('text-status-idle');
+                    localVideo.srcObject = null;
+                    remoteVideo.srcObject = null;
+                    videoPlaceholder.textContent = "Waiting for streams. Enter an ID and Start/Join.";
+                    break;
+                case 'Initializing':
+                    callStatusElement.classList.add('text-status-connecting');
+                    createButton.disabled = true;
+                    answerButton.disabled = true;
+                    callIdInput.disabled = true;
+                    videoPlaceholder.textContent = "Requesting camera/mic...";
+                    break;
+                case 'Connecting':
+                    callStatusElement.classList.add('text-status-connecting');
+                    hangupButton.disabled = false;
+                    videoPlaceholder.textContent = "Negotiating connection...";
+                    break;
+                case 'In-Call':
+                    callStatusElement.classList.add('text-status-incall');
+                    hangupButton.disabled = false;
+                    toggleAudioButton.disabled = false;
+                    toggleVideoButton.disabled = false;
+                    videoPlaceholder.textContent = "Connected";
+                    // Only hide the placeholder when the call is established
+                    videoPlaceholder.classList.add('hidden'); 
+                    break;
+                case 'Error':
+                    callStatusElement.classList.add('text-status-error');
+                    hangupButton.disabled = false;
+                    videoPlaceholder.textContent = `Error: Please check console.`;
+                    break;
             }
+        }
 
-            // --- RENDER FUNCTIONS ---
-            const renderEntries = () => {
-                historyList.innerHTML = ''; 
-                noHistoryText.style.display = entries.length === 0 ? 'block' : 'none';
+        /** Toggles audio/video tracks for mute functionality. */
+        window.toggleMedia = function(type) {
+            if (!window.localStream) return;
+            const track = type === 'audio' ? window.localStream.getAudioTracks()[0] : window.localStream.getVideoTracks()[0];
+            if (!track) return;
+            
+            track.enabled = !track.enabled;
+            const button = type === 'audio' ? toggleAudioButton : toggleVideoButton;
+            
+            if (track.enabled) {
+                button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                button.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+                button.textContent = type === 'audio' ? 'Mute Audio' : 'Stop Video';
+            } else {
+                button.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+                button.classList.add('bg-red-500', 'hover:bg-red-600');
+                button.textContent = type === 'audio' ? 'Unmute Audio' : 'Start Video';
+            }
+        }
 
-                const groupedEntries = entries.reduce((acc, entry) => {
-                    if (!acc[entry.date]) acc[entry.date] = entry;
-                    return acc;
-                }, {});
+        /***************************
+         * FIREBASE & AUTH SETUP
+         ***************************/
 
-                Object.values(groupedEntries).forEach(entry => {
-                    const card = document.createElement('div');
-                    card.className = 'bg-white p-4 rounded-xl shadow-md transition-all';
-                    card.innerHTML = `
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h3 class="text-md font-semibold text-gray-700">${new Date(entry.date + 'T00:00:00').toDateString()}</h3>
-                                <p class="text-lg font-bold text-blue-900 mt-1">Total: ₹${entry.total.toFixed(2)}</p>
-                            </div>
-                        </div>
-                        <div class="text-gray-600 text-sm space-y-1 mt-3 pt-3 border-t">
-                            <p>Breakfast: ₹${entry.breakfast.toFixed(2)}</p>
-                            <p>Lunch: ₹${entry.lunch.toFixed(2)}</p>
-                            <p>Snacks: ₹${entry.snacks.toFixed(2)}</p>
-                            <p>Dinner: ₹${entry.dinner.toFixed(2)}</p>
-                        </div>`;
-                    historyList.appendChild(card);
-                });
-            };
-
-            const renderMonthBreakdown = () => {
-                monthBreakdownList.innerHTML = '';
-                const now = new Date();
-                const currentMonth = now.getMonth();
-                const currentYear = now.getFullYear();
-
-                const monthEntries = entries.filter(entry => {
-                    const entryDate = new Date(entry.date + 'T00:00:00');
-                    return entryDate.getMonth() === currentMonth && entryDate.getFullYear() === currentYear;
-                });
-
-                noMonthDataText.style.display = monthEntries.length === 0 ? 'block' : 'none';
-                if (monthEntries.length === 0) return;
-
-                monthEntries.forEach(entry => {
-                    const item = document.createElement('div');
-                    item.className = 'bg-white rounded-xl shadow-md overflow-hidden';
-                    item.innerHTML = `
-                        <div class="p-4 flex justify-between items-center cursor-pointer month-item-header">
-                            <span class="font-semibold">${new Date(entry.date + 'T00:00:00').toLocaleDateString()}</span>
-                            <span class="font-bold text-blue-900">₹${entry.total.toFixed(2)}</span>
-                        </div>
-                        <div class="details-hidden transition-all duration-300 ease-in-out bg-gray-50 p-4 border-t border-gray-200">
-                            <p class="text-sm text-gray-600">Breakfast: ₹${entry.breakfast.toFixed(2)}</p>
-                            <p class="text-sm text-gray-600">Lunch: ₹${entry.lunch.toFixed(2)}</p>
-                            <p class="text-sm text-gray-600">Snacks: ₹${entry.snacks.toFixed(2)}</p>
-                            <p class="text-sm text-gray-600">Dinner: ₹${entry.dinner.toFixed(2)}</p>
-                        </div>
-                    `;
-                    monthBreakdownList.appendChild(item);
-                });
-            };
-
-            const calculateAndRenderTotals = () => {
-                const now = new Date();
-                const todayStr = now.toISOString().split('T')[0];
-                const startOfWeek = getStartOfWeek(now);
-                const currentMonth = now.getMonth();
-                const currentYear = now.getFullYear();
-                let daily = 0, weekly = 0, monthly = 0;
-
-                entries.forEach(entry => {
-                    const entryDate = new Date(entry.date + 'T00:00:00');
-                    if (entry.date === todayStr) daily += entry.total;
-                    if (entryDate >= startOfWeek && entryDate <= now) weekly += entry.total;
-                    if (entryDate.getMonth() === currentMonth && entryDate.getFullYear() === currentYear) monthly += entry.total;
-                });
-
-                todayTotalEl.textContent = `₹${daily.toFixed(2)}`;
-                weekTotalEl.textContent = `₹${weekly.toFixed(2)}`;
-                monthTotalEl.textContent = `₹${monthly.toFixed(2)}`;
-            };
-
-            const renderChart = () => {
-                const labels = [];
-                const data = [];
-                for (let i = 6; i >= 0; i--) {
-                    const d = new Date();
-                    d.setDate(d.getDate() - i);
-                    const dateStr = d.toISOString().split('T')[0];
-                    labels.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
-                    
-                    const dayTotal = entries
-                        .filter(entry => entry.date === dateStr)
-                        .reduce((sum, entry) => sum + entry.total, 0);
-                    data.push(dayTotal);
+        /** Initializes Firebase and signs in the user. */
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                updateStatus('Error');
+                return displayMessage("Firebase configuration is missing.", true);
+            }
+            
+            try {
+                // Set Firestore debug logging
+                setLogLevel('debug');
+                
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                // Sign in logic
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
                 }
 
-                if (spendingChart) spendingChart.destroy();
-
-                spendingChart = new Chart(chartCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Daily Spending (₹)',
-                            data: data,
-                            backgroundColor: 'rgba(30, 58, 138, 0.8)',
-                            borderColor: 'rgba(30, 58, 138, 1)',
-                            borderWidth: 1,
-                            borderRadius: 5,
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        scales: { y: { beginAtZero: true } },
-                        plugins: { legend: { display: false } }
+                // Wait for auth state to change and get the user ID
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = `User ID: ${userId}`;
+                        updateStatus('Idle');
+                        console.log("Firebase Auth Ready. User ID:", userId);
+                    } else {
+                        // This should ideally not happen if sign-in is successful
+                        userId = null;
+                        userIdDisplay.textContent = `User ID: Not Signed In`;
+                        updateStatus('Error');
+                        displayMessage("Authentication failed. Please check setup.", true);
                     }
                 });
+
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                updateStatus('Error');
+                displayMessage(`Initialization Error: ${error.message}`, true);
+            }
+        }
+
+        /***************************
+         * WEBRTC CORE FUNCTIONS
+         ***************************/
+
+        /** Sets up the RTCPeerConnection object and listeners. */
+        async function setupPeerConnection(isCaller, callDocRef) {
+            updateStatus('Connecting');
+            window.pc = new RTCPeerConnection(ICE_SERVERS);
+            
+            // Add local tracks to the connection
+            window.localStream.getTracks().forEach(track => {
+                window.pc.addTrack(track, window.localStream);
+            });
+
+            // Handle remote track/stream arrival
+            window.pc.ontrack = (event) => {
+                console.log('Remote track received:', event.track.kind);
+                if (event.streams && event.streams[0]) {
+                    window.remoteStream = event.streams[0];
+                    remoteVideo.srcObject = window.remoteStream;
+                    updateStatus('In-Call');
+                }
             };
             
-            // --- GEMINI API FUNCTION ---
-            async function getSpendingAnalysis() {
-                analysisOutput.innerHTML = '<div class="spinner"></div>';
-                getAnalysisBtn.disabled = true;
-                
-                let spendingData = "No spending data for the last 7 days.";
-                if (spendingChart && spendingChart.data) {
-                    const labels = spendingChart.data.labels;
-                    const data = spendingChart.data.datasets[0].data;
-                    spendingData = labels.map((label, index) => `${label}: ₹${data[index].toFixed(2)}`).join(', ');
+            // Handle ICE Candidate gathering
+            window.pc.onicecandidate = async (event) => {
+                if (event.candidate) {
+                    const candidateData = event.candidate.toJSON();
+                    const candidatesCollectionName = isCaller ? 'callerCandidates' : 'calleeCandidates';
+                    try {
+                        await addDoc(collection(callDocRef, candidatesCollectionName), candidateData);
+                        console.log('Sent ICE Candidate:', candidateData.candidate.substring(0, 30) + '...');
+                    } catch (e) {
+                        console.error('Error adding ICE candidate:', e);
+                        displayMessage('Failed to send connection data.', true);
+                    }
                 }
+            };
 
-                const prompt = `You are a friendly financial advisor. Based on the following daily food expenses for the last 7 days, provide a brief, encouraging analysis of the spending pattern (about 2-3 sentences). Then, offer one practical and actionable tip for saving money on food. Format the entire response in markdown. Here is the data: ${spendingData}`;
+            // Monitor connection state
+            window.pc.onconnectionstatechange = (event) => {
+                console.log('Connection state changed:', window.pc.connectionState);
+                if (window.pc.connectionState === 'connected') {
+                    updateStatus('In-Call');
+                    displayMessage('Video call established!', false);
+                } else if (window.pc.connectionState === 'disconnected' || window.pc.connectionState === 'failed') {
+                    displayMessage(`Connection dropped. Status: ${window.pc.connectionState}. Attempting to reconnect or hang up.`, true);
+                    if (window.callStatus === 'In-Call') {
+                        // Simple logic to retry connection by hanging up and forcing re-join
+                        hangUp();
+                    }
+                }
+            };
+        }
 
-                const apiKey = ""; // API key is handled by the environment
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        /** Retrieves local camera and microphone stream. */
+        async function getLocalStream() {
+            if (window.localStream) return window.localStream;
+
+            updateStatus('Initializing');
+            try {
+                // Apply medium-bandwidth constraints (720p @ 25fps)
+                const stream = await navigator.mediaDevices.getUserMedia(LOW_BANDWIDTH_CONSTRAINTS);
+                window.localStream = stream;
+                localVideo.srcObject = stream;
+                localVideo.play();
+                console.log("Local stream acquired with medium-bandwidth constraints (720p @ 25fps).");
+                return stream;
+            } catch (error) {
+                console.error("Error accessing media devices:", error);
+                updateStatus('Error');
+                displayMessage("Error accessing camera/mic. Make sure permissions are granted and no other app is using them. Medium-bandwidth constraints applied (720p, 25fps).", true);
+                throw error;
+            }
+        }
+
+        /***************************
+         * CALLER (INITIATOR) LOGIC
+         ***************************/
+
+        /** Creates a new call document and initiates the connection. */
+        window.createCall = async function() {
+            const callId = callIdInput.value.trim();
+            if (!callId) {
+                return displayMessage("Please enter a Call ID.", true);
+            }
+            window.callId = callId;
+
+            if (!db || !userId) {
+                return displayMessage("Application not ready. Please wait for initialization.", true);
+            }
+
+            try {
+                await getLocalStream();
                 
-                let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
-                const payload = { contents: chatHistory };
+                const callDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
+                const callDoc = await getDoc(callDocRef);
 
-                try {
-                    // Exponential backoff
-                    let response;
-                    let attempts = 0;
-                    let delay = 1000;
-                    while (attempts < 5) {
-                        response = await fetch(apiUrl, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(payload)
-                        });
-                        if (response.status === 200) break;
-                        if (response.status === 429 || response.status >= 500) {
-                            await new Promise(resolve => setTimeout(resolve, delay));
-                            delay *= 2;
-                            attempts++;
-                        } else {
-                            break;
+                if (callDoc.exists()) {
+                    return displayMessage(`Call ID "${callId}" already exists. Try joining it or use a new ID.`, true);
+                }
+                
+                // 1. Setup Peer Connection and start listening for candidates
+                await setupPeerConnection(true, callDocRef);
+
+                // 2. Create the Offer SDP
+                const offer = await window.pc.createOffer();
+                await window.pc.setLocalDescription(offer);
+                
+                // 3. Create call document with the offer
+                await setDoc(callDocRef, {
+                    callerId: userId,
+                    offer: {
+                        sdp: window.pc.localDescription.sdp,
+                        type: window.pc.localDescription.type
+                    }
+                });
+                
+                displayMessage(`Call ID "${callId}" created. Share this ID with the other person.`, false);
+                console.log(`Call ID created: ${callId}. Waiting for callee to join.`);
+
+                // 4. Listen for the Callee's Answer
+                const unsubscribeAnswer = onSnapshot(callDocRef, async (snapshot) => {
+                    const data = snapshot.data();
+                    if (data?.answer && !window.pc.remoteDescription) {
+                        console.log("Received remote answer:", data.answer.type);
+                        await window.pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+                        // After setting the remote answer, start listening for callee's candidates
+                        unsubscribeAnswer(); // Stop listening for the answer
+                        listenForCandidates(callDocRef, 'calleeCandidates');
+                    }
+                });
+
+                // 5. Start listening for the Callee's Candidates immediately after creating the document (before offer is sent)
+                // The onicecandidate listener on PC starts sending caller's candidates immediately.
+
+            } catch (error) {
+                console.error("Error creating call:", error);
+                updateStatus('Error');
+                displayMessage(`Failed to create call: ${error.message}`, true);
+            }
+        }
+
+        /***************************
+         * CALLEE (RECEIVER) LOGIC
+         ***************************/
+
+        /** Joins an existing call and sends the answer. */
+        window.joinCall = async function() {
+            const callId = callIdInput.value.trim();
+            if (!callId) {
+                return displayMessage("Please enter a Call ID to join.", true);
+            }
+            window.callId = callId;
+
+            if (!db || !userId) {
+                return displayMessage("Application not ready. Please wait for initialization.", true);
+            }
+            
+            const callDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', callId);
+
+            try {
+                const callDoc = await getDoc(callDocRef);
+                if (!callDoc.exists() || !callDoc.data()?.offer) {
+                    return displayMessage(`Call ID "${callId}" does not exist or has no active offer.`, true);
+                }
+                const offer = callDoc.data().offer;
+                
+                await getLocalStream();
+                
+                // 1. Setup Peer Connection and start listening for candidates
+                await setupPeerConnection(false, callDocRef);
+
+                // 2. Set the remote description (Offer)
+                await window.pc.setRemoteDescription(new RTCSessionDescription(offer));
+                
+                // 3. Create the Answer SDP
+                const answer = await window.pc.createAnswer();
+                await window.pc.setLocalDescription(answer);
+
+                // 4. Update call document with the answer
+                await updateDoc(callDocRef, {
+                    calleeId: userId,
+                    answer: {
+                        sdp: window.pc.localDescription.sdp,
+                        type: window.pc.localDescription.type
+                    }
+                });
+                
+                displayMessage(`Joined call "${callId}". Connecting...`, false);
+                console.log(`Joined call: ${callId}. Sent answer.`);
+
+                // 5. Listen for the Caller's Candidates
+                listenForCandidates(callDocRef, 'callerCandidates');
+                
+            } catch (error) {
+                console.error("Error joining call:", error);
+                updateStatus('Error');
+                displayMessage(`Failed to join call: ${error.message}`, true);
+            }
+        }
+
+        /** Sets up a listener for remote ICE candidates. */
+        function listenForCandidates(callDocRef, collectionName) {
+            const candidatesCollection = collection(callDocRef, collectionName);
+            onSnapshot(candidatesCollection, (snapshot) => {
+                snapshot.docChanges().forEach(async (change) => {
+                    if (change.type === 'added') {
+                        const candidate = new RTCIceCandidate(change.doc.data());
+                        try {
+                            await window.pc.addIceCandidate(candidate);
+                            console.log(`Added remote ICE candidate from ${collectionName}:`, candidate.candidate.substring(0, 30) + '...');
+                        } catch (e) {
+                            console.error('Error adding remote ICE candidate:', e);
                         }
                     }
+                });
+            });
+        }
+        
+        /***************************
+         * CLEANUP
+         ***************************/
 
-                    if (!response.ok) {
-                        throw new Error(`API request failed with status ${response.status}`);
-                    }
+        /** Cleans up the WebRTC connection and Firebase document. */
+        window.hangUp = async function() {
+            if (window.pc) {
+                window.pc.close();
+                window.pc = null;
+            }
 
-                    const result = await response.json();
-                    if (result.candidates && result.candidates[0] && result.candidates[0].content.parts[0]) {
-                        const analysisText = result.candidates[0].content.parts[0].text;
-                        analysisOutput.innerHTML = analysisText.replace(/\n/g, '<br>');
-                    } else {
-                        analysisOutput.textContent = 'Could not get analysis. The response was empty.';
+            if (window.localStream) {
+                window.localStream.getTracks().forEach(track => track.stop());
+                window.localStream = null;
+            }
+            
+            if (window.callId && db && userId) {
+                const callDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'calls', window.callId);
+                try {
+                    const callDoc = await getDoc(callDocRef);
+                    if (callDoc.exists() && callDoc.data()?.callerId === userId) {
+                        // Only the caller should delete the main document
+                        await deleteCallData(callDocRef);
+                        displayMessage(`Call ID "${window.callId}" ended and data cleaned up.`, false);
+                    } else if (callDoc.exists()) {
+                        displayMessage(`Call ID "${window.callId}" ended. The caller must manually clean up the room by hanging up if the document persists.`, false);
                     }
                 } catch (error) {
-                    console.error("Error fetching analysis:", error);
-                    analysisOutput.textContent = 'Sorry, something went wrong while getting your analysis. Please try again later.';
-                } finally {
-                    getAnalysisBtn.disabled = false;
+                    console.warn("Could not delete call document, it might have been removed by the other peer.", error);
+                    displayMessage(`Call ended, but cleanup failed. Please refresh.`, true);
                 }
             }
 
+            window.callId = null;
+            updateStatus('Idle');
+        }
 
-            // --- EVENT LISTENERS ---
-            expenseForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                const breakfastCost = parseFloat(document.getElementById('breakfast').value) || 0;
-                const lunchCost = parseFloat(document.getElementById('lunch').value) || 0;
-                const snacksCost = parseFloat(document.getElementById('snacks').value) || 0;
-                const dinnerCost = parseFloat(document.getElementById('dinner').value) || 0;
-
-                if (breakfastCost === 0 && lunchCost === 0 && snacksCost === 0 && dinnerCost === 0) return;
-
-                const dailyTotal = breakfastCost + lunchCost + snacksCost + dinnerCost;
-                const todayStr = new Date().toISOString().split('T')[0];
-                const existingEntry = entries.find(entry => entry.date === todayStr);
-
-                if (existingEntry) {
-                    existingEntry.breakfast += breakfastCost;
-                    existingEntry.lunch += lunchCost;
-                    existingEntry.snacks += snacksCost;
-                    existingEntry.dinner += dinnerCost;
-                    existingEntry.total += dailyTotal;
-                } else {
-                    entries.push({ id: Date.now(), date: todayStr, breakfast: breakfastCost, lunch: lunchCost, snacks: snacksCost, dinner: dinnerCost, total: dailyTotal });
-                }
-                
-                saveAndRerender();
-                expenseForm.reset();
-            });
+        /** Deletes the call document and sub-collections. */
+        async function deleteCallData(callDocRef) {
+            // Delete subcollections (candidates)
+            const collectionsToDelete = ['callerCandidates', 'calleeCandidates'];
+            for (const collectionName of collectionsToDelete) {
+                const q = collection(callDocRef, collectionName);
+                const snapshot = await getDocs(q);
+                const batch = db.batch();
+                snapshot.docs.forEach((doc) => {
+                    batch.delete(doc.ref);
+                });
+                await batch.commit();
+                console.log(`Cleaned up ${collectionName}.`);
+            }
             
-            monthBreakdownList.addEventListener('click', (e) => {
-                const header = e.target.closest('.month-item-header');
-                if (header) {
-                    const details = header.nextElementSibling;
-                    details.classList.toggle('details-hidden');
-                    details.classList.toggle('details-visible');
-                }
-            });
+            // Delete the main document
+            await deleteDoc(callDocRef);
+            console.log("Main call document deleted.");
+        }
 
-            getAnalysisBtn.addEventListener('click', getSpendingAnalysis);
 
-            // --- INITIAL RENDER ---
-            renderAll();
-        });
+        // Start the application setup
+        initializeFirebase();
+
+        // Global functions for button clicks
+        window.createCall = window.createCall;
+        window.joinCall = window.joinCall;
+        window.hangUp = window.hangUp;
+        window.toggleMedia = window.toggleMedia;
+        
     </script>
 </body>
 </html>
